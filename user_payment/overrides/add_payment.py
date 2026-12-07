@@ -17,7 +17,7 @@ def add_row_payment(doc, method):
     if doc.is_cash:
         doc.append("payments",{
             "account": cash_account,
-            "amount": doc.rounded_total,
+            "amount": doc.rounded_total or doc.grand_total,
             "mode_of_payment": "نقد",
             
         })
