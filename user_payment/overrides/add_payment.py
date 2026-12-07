@@ -1,23 +1,30 @@
 import frappe
+from frappe import _
+
 
 def add_row_payment(doc, method):
-    """
-    Add a row to the Payment Entry with the Sales Person's incentives and commission rate.
-
-    c
-    """
-    cash_account = frappe.get_value(
-        "Company", doc.company, "default_cash_account")
-    # doc.is_pos = 1
-    doc.cash_account = cash_account
-
-    # Clear the payments table to avoid duplicates
+    default_cash_account = frappe.get_value("Company", doc.company, "default_cash_account")
     doc.set("payments", [])
 
-    if doc.is_cash:
-        doc.append("payments",{
-            "account": cash_account,
-            "amount": doc.rounded_total or doc.grand_total,
-            "mode_of_payment": "نقد",
-            
-        })
+    if not doc.is_cash:
+        doc.cash_account = default_cash_account
+        return
+
+    if not doc.get("cash_mode_of_payment"):
+        frappe.throw(_("Mode of Payment is required for cash invoices"))
+
+    account = frappe.db.get_value(
+        "Mode of Payment Account",
+        {"parent": doc.cash_mode_of_payment, "company": doc.company},
+        "default_account",
+    ) or default_cash_account
+
+    if not account:
+        frappe.throw(_("Please set an account for Mode of Payment {0} or a Default Cash Account for company {1}").format(doc.cash_mode_of_payment, doc.company))
+
+    doc.cash_account = account
+    doc.append("payments", {
+        "mode_of_payment": doc.cash_mode_of_payment,
+        "account": account,
+        "amount": doc.rounded_total or doc.grand_total,
+    })
